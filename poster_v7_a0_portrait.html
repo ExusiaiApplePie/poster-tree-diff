@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>TreeDiff: AST-Guided Code Generation with Diffusion LLMs</title>
+<style>
+  @page { size: 33.1in 46.8in; margin: 0; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 33.1in; margin: 0; padding: 0; }
+  body {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    background: #fff; color: #1a1a2e;
+    padding: 0.4in 0.5in;
+    width: 33.1in;
+  }
+  @media print {
+    body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+
+  /* ===== HEADER ===== */
+  .header {
+    background: linear-gradient(135deg, #0c1e3a, #163d64, #1e6fa0, #163d64);
+    color: #fff; padding: 0.4in 0.6in; border-radius: 0.15in;
+    text-align: center; margin-bottom: 0.25in;
+    border-bottom: 0.06in solid #3498db;
+  }
+  .header h1 { font-size: 52pt; font-weight: 800; line-height: 1.15; text-shadow: 0 2px 8px rgba(0,0,0,0.4); margin-bottom: 0.1in; }
+  .header .authors { font-size: 16pt; line-height: 1.4; margin-bottom: 0.05in; }
+  .header .affiliations { font-size: 11pt; opacity: 0.7; }
+  .conf-badge { float: right; background: rgba(52,152,219,0.25); border: 1.5px solid rgba(52,152,219,0.6); border-radius: 0.08in; padding: 0.06in 0.15in; font-size: 12pt; font-weight: 700; color: #5dade2; margin-top: -0.1in; }
+
+  /* ===== LOGOS ===== */
+  .logo-strip { display: flex; justify-content: center; gap: 0.25in; margin-bottom: 0.15in; }
+  .logo-item { display: flex; align-items: center; gap: 0.06in; background: #eaf2f8; border-radius: 0.06in; padding: 0.04in 0.15in; border: 1px solid #d4e6f1; }
+  .logo-icon { width: 0.3in; height: 0.3in; border-radius: 0.05in; display: flex; align-items: center; justify-content: center; font-size: 12pt; font-weight: 800; color: white; }
+  .logo-text { font-size: 10pt; font-weight: 600; color: #1a3a5c; }
+
+  /* ===== TAKE-HOME ===== */
+  .takehome {
+    background: linear-gradient(90deg, #d5f5e3, #eafaf1, #d5f5e3);
+    border: 0.04in solid #2ecc71; border-radius: 0.12in;
+    padding: 0.15in 0.4in; margin-bottom: 0.25in;
+    text-align: center; font-size: 16pt; font-weight: 600; color: #1a3a5c;
+    line-height: 1.4;
+  }
+  .takehome strong { color: #0e6655; }
+
+  /* ===== COLUMNS ===== */
+  .columns { display: flex; gap: 0.3in; }
+  .col { flex: 1; min-width: 0; }
+  .col-divider { width: 0.02in; background: #dce1ea; flex-shrink: 0; }
+
+  /* ===== SECTION ===== */
+  .section { margin-bottom: 0.25in; }
+  .section-title {
+    font-size: 22pt; font-weight: 800; color: #163d64;
+    border-bottom: 0.04in solid #1e6fa0;
+    padding-bottom: 0.06in; margin-bottom: 0.12in;
+  }
+  .section-title .icon { margin-right: 0.08in; }
+  .section p, .section li { font-size: 13pt; line-height: 1.5; color: #2c3e50; }
+  .section ul { padding-left: 0.3in; }
+  .section li { margin-bottom: 0.04in; }
+
+  /* ===== INSIGHT BOX ===== */
+  .insight-box {
+    background: linear-gradient(135deg, #fef9e7, #fdf2e9);
+    border: 0.04in solid #f39c12; border-radius: 0.12in;
+    padding: 0.15in 0.2in; text-align: center; margin: 0.12in 0;
+  }
+  .insight-box .label { font-size: 11pt; font-weight: 800; color: #d35400; text-transform: uppercase; letter-spacing: 0.03in; margin-bottom: 0.05in; }
+  .insight-box .text { font-size: 14pt; font-style: italic; color: #6e2c00; line-height: 1.4; }
+
+  /* ===== HIGHLIGHT BOX ===== */
+  .hl-box {
+    background: #eaf2f8; border-left: 0.06in solid #1e6fa0;
+    border-radius: 0 0.08in 0.08in 0;
+    padding: 0.1in 0.15in; margin: 0.08in 0;
+    font-size: 12pt; line-height: 1.4;
+  }
+
+  /* ===== FLOW DIAGRAM ===== */
+  .flow-diagram { background: #f8f9fb; border: 0.02in solid #d5dbdb; border-radius: 0.1in; padding: 0.1in; margin: 0.1in 0; }
+  .flow-diagram svg { width: 100%; height: auto; }
+
+  /* ===== FIGURE ===== */
+  .fig { text-align: center; margin: 0.1in 0; }
+  .fig img { max-width: 100%; border-radius: 0.06in; border: 0.02in solid #aed6f1; }
+  .fig-caption { font-size: 11pt; color: #555; margin-top: 0.04in; font-style: italic; line-height: 1.3; }
+
+  /* ===== RESULT STATS ===== */
+  .stats { display: flex; gap: 0.2in; justify-content: center; margin: 0.12in 0; }
+  .stat-box {
+    background: linear-gradient(135deg, #0b2640, #154360);
+    color: white; border-radius: 0.1in; padding: 0.12in 0.25in;
+    text-align: center; min-width: 2in; border: 0.02in solid #3498db;
+  }
+  .stat-box .num {
+    font-size: 32pt; font-weight: 800; line-height: 1.1;
+    background: linear-gradient(135deg, #fff, #3498db);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .stat-box .desc { font-size: 10pt; color: #aed6f1; margin-top: 0.03in; }
+
+  /* ===== TABLE ===== */
+  table.rt { width: 100%; border-collapse: collapse; font-size: 11pt; margin: 0.08in 0; }
+  table.rt th { background: #102a43; color: white; padding: 0.06in 0.08in; text-align: center; font-size: 10.5pt; }
+  table.rt td { padding: 0.05in 0.08in; text-align: center; border-bottom: 1px solid #e0e4ec; font-size: 10.5pt; }
+  table.rt tr:nth-child(even) { background: #f5f7fa; }
+  table.rt tr.ours { background: linear-gradient(90deg, #d5f5e3, #abebc6) !important; font-weight: 700; }
+  table.rt .best { font-weight: 800; color: #0e6655; }
+  table.rt .sh td { background: #e8eef5; font-weight: 700; text-align: left; padding-left: 0.1in; font-style: italic; color: #102a43; font-size: 10.5pt; }
+
+  /* ===== ABLATION TABLE ===== */
+  .ablation-row { display: flex; gap: 0.15in; }
+  .ablation-row > div { flex: 1; }
+
+  /* ===== TIER TABLE ===== */
+  table.tt { width: 100%; border-collapse: collapse; font-size: 11pt; margin: 0.06in 0; }
+  table.tt th { background: #102a43; color: white; padding: 0.05in; text-align: left; font-size: 10.5pt; }
+  table.tt td { padding: 0.04in 0.05in; border-bottom: 1px solid #e0e4ec; font-size: 10.5pt; }
+  table.tt tr:nth-child(even) { background: #f5f7fa; }
+
+  /* ===== CODE ===== */
+  .code-row { display: flex; gap: 0.12in; margin: 0.08in 0; }
+  .code-block { flex: 1; background: #1c2833; border-radius: 0.08in; padding: 0.12in; border: 0.02in solid #2c3e50; }
+  .code-block .clabel { font-size: 12pt; font-weight: 700; margin-bottom: 0.06in; padding-bottom: 0.04in; border-bottom: 1px solid #34495e; }
+  .code-block.ours .clabel { color: #5dade2; }
+  .code-block.base .clabel { color: #e74c3c; }
+  .code-block pre { font-family: 'Courier New', monospace; font-size: 11pt; color: #ecf0f1; line-height: 1.5; white-space: pre-wrap; }
+
+  /* ===== FOOTER ===== */
+  .footer {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 0.2in; padding: 0.1in 0.2in;
+    background: linear-gradient(90deg, #0b2640, #154360, #0b2640);
+    border-radius: 0.08in; font-size: 11pt; color: #aed6f1;
+    border: 0.02in solid #163d64;
+  }
+  .footer .qr { display: flex; align-items: center; gap: 0.1in; }
+  .footer .qr img { width: 0.5in; height: 0.5in; border-radius: 0.04in; border: 0.02in solid #3498db; }
+  .footer a { color: #3498db; text-decoration: none; }
+
+  .small { font-size: 10pt; }
+  .mt-1 { margin-top: 0.08in; }
+  .mb-1 { margin-bottom: 0.08in; }
+</style>
+</head>
+<body>
+
+<!-- ===== HEADER ===== -->
+<div class="header">
+  <div class="conf-badge">ACL 2026</div>
+  <h1>TreeDiff: AST-Guided Code Generation<br>with Diffusion LLMs</h1>
+  <div class="authors">
+    <strong>Yiming Zeng</strong>¹* · <strong>Jinghan Cao</strong>²* · <strong>Zexin Li</strong>³ ·
+    <strong>Yiming Chen</strong>⁴ · <strong>Tao Ren</strong>⁵ · <strong>Zhuochun Li</strong>⁵ ·
+    <strong>Dawei Xiang</strong>¹ · <strong>Xidong Wu</strong>⁵ · <strong>Shangqian Gao</strong>⁶ · <strong>Tingting Yu</strong>¹
+  </div>
+  <div class="affiliations">
+    ¹University of Connecticut · ²San Francisco State University · ³UC Riverside ·
+    ⁴National University of Singapore · ⁵University of Pittsburgh · ⁶Florida State University · * Equal contribution
+  </div>
+</div>
+
+<!-- ===== LOGOS ===== -->
+<div class="logo-strip">
+  <div class="logo-item"><div class="logo-icon" style="background:#003366;">U</div><div class="logo-text">UConn</div></div>
+  <div class="logo-item"><div class="logo-icon" style="background:#8B0000;">S</div><div class="logo-text">SFSU</div></div>
+  <div class="logo-item"><div class="logo-icon" style="background:#232D4B;">R</div><div class="logo-text">UCR</div></div>
+  <div class="logo-item"><div class="logo-icon" style="background:#E42528;">N</div><div class="logo-text">NUS</div></div>
+  <div class="logo-item"><div class="logo-icon" style="background:#003B71;">P</div><div class="logo-text">Pitt</div></div>
+  <div class="logo-item"><div class="logo-icon" style="background:#782F40;">F</div><div class="logo-text">FSU</div></div>
+</div>
+
+<!-- ===== TAKE-HOME ===== -->
+<div class="takehome">
+  🎯 <strong>TreeDiff</strong> = first AST-aware masking for diffusion code generation → <strong>+13.3% on HumanEval+</strong>, narrows gap with autoregressive models.
+</div>
+
+<!-- ===== BODY: 3 COLUMNS ===== -->
+<div class="columns">
+
+  <!-- ======= COL 1 ======= -->
+  <div class="col">
+
+    <div class="section">
+      <div class="section-title">💡 Motivation</div>
+      <p>Diffusion-based LLMs (DLLMs) struggle with <strong>syntactic precision</strong> in code generation. Standard random token masking:</p>
+      <ul>
+        <li>Ignores syntactic boundaries during denoising</li>
+        <li>Fails to capture long-range hierarchical dependencies</li>
+        <li>Treats all tokens equally — but they're not!</li>
+      </ul>
+      <div class="insight-box">
+        <div class="label">🔑 Core Insight</div>
+        <div class="text">"For code, noise should not be purely stochastic — structural priors enable DLLMs to learn program-level dependencies."</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🔧 Method: AST-Guided Masking</div>
+      <p class="mb-1">TreeDiff parses code into an <strong>Abstract Syntax Tree (AST)</strong> and uses it to guide which tokens to mask — targeting structurally critical nodes.</p>
+
+      <div class="flow-diagram">
+        <svg viewBox="0 0 900 140" xmlns="http://www.w3.org/2000/svg">
+          <defs><marker id="ah" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#1565c0"/></marker></defs>
+          <rect x="5" y="10" width="190" height="120" rx="10" fill="#eaf2f8" stroke="#2471a3" stroke-width="3"/>
+          <text x="100" y="35" text-anchor="middle" font-size="15" font-weight="700" fill="#1a5276">Source Code</text>
+          <text x="100" y="60" text-anchor="middle" font-size="12" fill="#333">def max_depth(s):</text>
+          <text x="100" y="80" text-anchor="middle" font-size="12" fill="#333">  stack = []</text>
+          <text x="100" y="100" text-anchor="middle" font-size="12" fill="#333">  max_d = 0 ...</text>
+          <path d="M198,70 L222,70" stroke="#1565c0" stroke-width="3" marker-end="url(#ah)"/>
+          <rect x="225" y="10" width="190" height="120" rx="10" fill="#fef9e7" stroke="#f39c12" stroke-width="3"/>
+          <text x="320" y="35" text-anchor="middle" font-size="15" font-weight="700" fill="#7d6608">AST Parse</text>
+          <text x="320" y="60" text-anchor="middle" font-size="12" fill="#333">FunctionDef</text>
+          <text x="320" y="80" text-anchor="middle" font-size="12" fill="#333"> ├ Assign (skel)</text>
+          <text x="320" y="100" text-anchor="middle" font-size="12" fill="#c0392b"> ├ ForLoop (ctrl)</text>
+          <text x="320" y="120" text-anchor="middle" font-size="12" fill="#999"> ...</text>
+          <path d="M418,70 L442,70" stroke="#1565c0" stroke-width="3" marker-end="url(#ah)"/>
+          <rect x="445" y="10" width="190" height="120" rx="10" fill="#fdedec" stroke="#e74c3c" stroke-width="3"/>
+          <text x="540" y="35" text-anchor="middle" font-size="15" font-weight="700" fill="#922b21">Tier Weights</text>
+          <text x="540" y="60" text-anchor="middle" font-size="12" fill="#333">skel → 0.15  data → 0.42</text>
+          <text x="540" y="80" text-anchor="middle" font-size="12" fill="#333">cond → 0.58</text>
+          <text x="540" y="100" text-anchor="middle" font-size="12" font-weight="700" fill="#c0392b">ctrl → 0.60 ⚡</text>
+          <path d="M638,70 L662,70" stroke="#1565c0" stroke-width="3" marker-end="url(#ah)"/>
+          <rect x="665" y="10" width="190" height="120" rx="10" fill="#d5f5e3" stroke="#27ae60" stroke-width="3"/>
+          <text x="760" y="35" text-anchor="middle" font-size="15" font-weight="700" fill="#1e8449">Masked Input</text>
+          <text x="760" y="60" text-anchor="middle" font-size="12" fill="#333">def max_depth(s):</text>
+          <text x="760" y="80" text-anchor="middle" font-size="12" fill="#c0392b">  [MASK] = []</text>
+          <text x="760" y="100" text-anchor="middle" font-size="12" fill="#c0392b">  [MASK] = 0</text>
+          <text x="760" y="120" text-anchor="middle" font-size="12" fill="#c0392b">  for [MASK] ...</text>
+        </svg>
+      </div>
+
+      <div class="fig">
+        <img src="../assets/figure_1_final_v3.png" alt="Method" style="max-height: 6in;">
+        <div class="fig-caption">Figure 1: Uniform Random Masking (top) vs. AST-Weighted Sampling Masking (bottom).</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">⚖️ AST Node Weighting</div>
+      <table class="tt">
+        <tr><th>Category</th><th>Examples</th><th>Weight</th><th>Purpose</th></tr>
+        <tr><td>Skeletal</td><td>Imports, Constants</td><td>0.15</td><td>Preserve skeleton</td></tr>
+        <tr><td>Data Flow</td><td>Assigns, Calls</td><td>0.42</td><td>Moderate priority</td></tr>
+        <tr><td>Conditionals</td><td>if, elif, else</td><td>0.58</td><td>Core logic</td></tr>
+        <tr><td>Control Flow</td><td>for, while, return</td><td style="font-weight:800;color:#0e6655;">0.60</td><td>⚡ Highest priority</td></tr>
+      </table>
+    </div>
+
+  </div>
+
+  <!-- DIVIDER -->
+  <div class="col-divider"></div>
+
+  <!-- ======= COL 2 ======= -->
+  <div class="col">
+
+    <div class="section">
+      <div class="section-title">📊 Main Results (Pass@1 %)</div>
+      <div class="stats">
+        <div class="stat-box"><div class="num">13.3%</div><div class="desc">Relative Gain<br>HumanEval+ (T=512)</div></div>
+        <div class="stat-box"><div class="num">42.1%</div><div class="desc">HumanEval Pass@1<br>(vs 39.6% baseline)</div></div>
+      </div>
+      <table class="rt">
+        <tr><th rowspan="2">Model</th><th colspan="4">T = 256</th><th colspan="4">T = 512</th></tr>
+        <tr><th>HE</th><th>HE+</th><th>MBPP</th><th>MBPP+</th><th>HE</th><th>HE+</th><th>MBPP</th><th>MBPP+</th></tr>
+        <tr class="sh"><td colspan="9">Autoregressive Models†</td></tr>
+        <tr><td>DeepSeek-Coder-33B</td><td>50.6</td><td>44.5</td><td>80.4</td><td>70.1</td><td>50.6</td><td>44.5</td><td>80.4</td><td>70.1</td></tr>
+        <tr><td>CodeQwen1.5-7B</td><td>51.8</td><td>45.7</td><td>73.5</td><td>60.8</td><td>51.8</td><td>45.7</td><td>73.5</td><td>60.8</td></tr>
+        <tr><td>CodeLlama-13B</td><td>42.7</td><td>38.4</td><td>63.5</td><td>52.6</td><td>42.7</td><td>38.4</td><td>63.5</td><td>52.6</td></tr>
+        <tr class="sh"><td colspan="9">Diffusion-based LLMs (LLaDA Backbone)</td></tr>
+        <tr><td>LLaDA-Instruct</td><td>39.6</td><td>34.8</td><td>51.9</td><td>43.1</td><td>36.6</td><td>31.7</td><td>39.4</td><td>31.7</td></tr>
+        <tr><td>+ Random Masking</td><td>39.6</td><td>35.4</td><td>52.9</td><td>43.9</td><td>38.4</td><td>32.3</td><td>41.5</td><td>32.8</td></tr>
+        <tr class="sh"><td colspan="9">Ours</td></tr>
+        <tr class="ours"><td>+ TreeDiff</td><td class="best">42.1</td><td class="best">37.2</td><td class="best">52.9</td><td class="best">44.2</td><td class="best">40.2</td><td class="best">36.6</td><td class="best">42.3</td><td class="best">33.3</td></tr>
+      </table>
+      <p class="small" style="color:#888;">† From EvalPlus Leaderboard. HE = HumanEval, HE+ = HumanEval+.</p>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🧪 Ablation: Masking Granularity</div>
+      <div class="ablation-row">
+        <div>
+          <table class="rt">
+            <tr><th colspan="3" style="text-align:left;padding-left:0.08in;">HumanEval</th></tr>
+            <tr><th>Strategy</th><th>T=256</th><th>T=512</th></tr>
+            <tr><td>Random Masking</td><td>39.6 / 35.4</td><td>38.4 / 32.3</td></tr>
+            <tr><td>AST (Span)</td><td>40.9 / 36.6</td><td>40.2 / 36.6</td></tr>
+            <tr class="ours"><td>TreeDiff</td><td class="best">42.1 / 37.2</td><td class="best">40.2 / 36.6</td></tr>
+          </table>
+        </div>
+        <div>
+          <table class="rt">
+            <tr><th colspan="3" style="text-align:left;padding-left:0.08in;">MBPP</th></tr>
+            <tr><th>Strategy</th><th>T=256</th><th>T=512</th></tr>
+            <tr><td>Random Masking</td><td>52.9 / 43.9</td><td>41.5 / 32.8</td></tr>
+            <tr><td>AST (Span)</td><td>51.6 / 42.9</td><td>39.7 / 31.5</td></tr>
+            <tr class="ours"><td>TreeDiff</td><td>52.9 / <span class="best">44.9</span></td><td class="best">42.3 / 33.3</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="hl-box"><strong>Key finding:</strong> Span-level masking corrupts entire subtrees — too coarse. TreeDiff's <strong>token-level</strong> AST masking surgically targets high-influence nodes while preserving context.</div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🛡️ Robustness Analysis</div>
+      <div class="fig">
+        <img src="../assets/fig_appendix_robust.png" alt="Robustness" style="max-height: 3.5in;">
+        <div class="fig-caption">TreeDiff maintains stable performance (−0.1%) as T increases 256→512, while baselines degrade by ~2.1%.</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- DIVIDER -->
+  <div class="col-divider"></div>
+
+  <!-- ======= COL 3 ======= -->
+  <div class="col">
+
+    <div class="section">
+      <div class="section-title">🔍 Generation Trajectory Analysis</div>
+      <p class="mb-1"><strong>Task:</strong> Max nesting depth of parentheses (HumanEval/6), Step 110/256.</p>
+      <div class="fig">
+        <img src="../assets/sft_trajectory.png" alt="Baseline" style="max-height: 3.5in;">
+        <div class="fig-caption" style="color:#c0392b;"><strong>Random Mask Baseline:</strong> Uses shallow counter heuristic, fails on nested structures. Fragmented generation.</div>
+      </div>
+      <div class="fig mt-1">
+        <img src="../assets/ast_trajectory.png" alt="TreeDiff" style="max-height: 3.5in;">
+        <div class="fig-caption" style="color:#1a5276;"><strong>TreeDiff:</strong> Establishes stack-based control flow (stack.pop()) early. Correctly captures recursive nesting.</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">💻 Generated Code Comparison</div>
+      <p class="small mb-1"><strong>HumanEval/6 — Nested parentheses depth:</strong></p>
+      <div class="code-row">
+        <div class="code-block ours"><div class="clabel">✅ TreeDiff</div><pre>for char in group:
+    if char == '(':
+        stack.append(char)
+        max_depth = max(
+            max_depth, len(stack)
+        )
+    elif char == ')':
+        if stack: stack.pop()</pre></div>
+        <div class="code-block base"><div class="clabel">❌ Random Masking</div><pre>count = 0
+for char in group:
+    if char == '(':
+        count += 1
+    # Fails to track
+    # nested peak depth</pre></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🏆 Key Contributions</div>
+      <ul>
+        <li><strong>First AST-aware masking</strong> for DLLMs in code generation</li>
+        <li><strong>13.3% relative improvement</strong> on HumanEval+ vs random masking</li>
+        <li>Trained on <strong>150K</strong> long code reasoning samples</li>
+        <li>Negligible overhead: AST parsing is O(L)</li>
+      </ul>
+    </div>
+
+    <div class="section">
+      <div class="section-title">📝 Conclusion</div>
+      <p>TreeDiff addresses a fundamental limitation: <strong>random masking ignores code structure</strong>. By aligning corruption with AST hierarchy, the model learns programming language compositionality, reconstructing programs that respect grammatical boundaries and capture long-range dependencies.</p>
+      <div class="hl-box mt-1"><strong>Impact:</strong> Structural priors unlock DLLMs for code — TreeDiff narrows the gap between diffusion and autoregressive paradigms.</div>
+      <div class="hl-box" style="font-size:10pt;"><strong>Setup:</strong> LLaDA-8B backbone · 8× NVIDIA A100 · LoRA (r=64, α=128) · 4096 max tokens · LR 5×10⁻⁵ · Benchmarks: HumanEval/+, MBPP/+</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== FOOTER ===== -->
+<div class="footer">
+  <div>📧 yiming.zeng@uconn.edu</div>
+  <div style="display:flex;gap:0.3in;align-items:center;">
+    <div style="text-align:center;">
+      <div style="font-size:9pt;opacity:0.7;">LinkedIn</div>
+      <div style="width:0.6in;height:0.6in;background:#eaf2f8;border:0.02in solid #3498db;border-radius:0.04in;display:flex;align-items:center;justify-content:center;font-size:8pt;color:#888;">LinkedIn QR</div>
+    </div>
+    <div style="text-align:center;">
+      <div style="font-size:9pt;opacity:0.7;">WeChat</div>
+      <div style="width:0.6in;height:0.6in;background:#eaf2f8;border:0.02in solid #2ecc71;border-radius:0.04in;display:flex;align-items:center;justify-content:center;font-size:8pt;color:#888;">WeChat QR</div>
+    </div>
+  </div>
+  <div>📄 ACL 2026 · Camera Ready</div>
+</div>
+
+</body>
+</html>
